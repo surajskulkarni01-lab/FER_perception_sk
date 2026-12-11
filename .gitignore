@@ -49,6 +49,7 @@ AMENT_IGNORE
 
 # ---- local-only data, weights, outputs (see README "Local data and weights") ----
 data/
+/data
 ros_ws/
 temp/
 **/outputs/
