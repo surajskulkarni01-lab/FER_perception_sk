@@ -39,8 +39,9 @@ ros2_ws/src/       your ROS packages, one folder per package
   segment_grasp/              detection + grasp action servers (MobileSAM + Contact-GraspNet), live GUI
   segment_grasp_interfaces/   DetectObjects / GenerateGrasps actions and messages
   grasp_mobileSam/            standalone MobileSAM segmentation + grasp scripts (package grasp_mobilesam)
-  ucn_segmentation/           click-to-segment Unseen Object Clustering node
-  experimental/               earlier prototypes (mobile_sam, model1 UCN tuning scripts)
+  ucn_segmentation/           click-to-segment Unseen Object Clustering (UCN) node
+  uois_segmentation/          click-to-segment UOIS-Net-3D node
+  experimental/               earlier prototypes (mobile_sam, model1 UCN tuning scripts); not built (COLCON_IGNORE)
 ros2_ws/src/deps/  upstream code needed from source
 data/              weights, datasets, recordings, runtime Python deps; not in git
 log/               ROS logs of the container; not in git
@@ -64,8 +65,9 @@ which checks the weights and puts them where the packages expect them.
 | `cgn2/_deps/` | segment_grasp `core/cgn2_core.py` (`CGN2_DEPS`) | `pip install --target` of cgn-pytorch 0.4.3 and its deps (torch_geometric, trimesh, scipy, …); includes its checkpoint |
 | `pylibs/` | segment_grasp (`extra_python_paths`, launch `pylibs`) | extra Python packages installed with `pip install --target` |
 | `UnseenObjectClustering/` | ucn_segmentation (`ucn_root`) | https://github.com/NVlabs/UnseenObjectClustering with its checkpoints; research use only |
+| `uois/` | uois_segmentation (`uois_root`) | https://github.com/chrisdxie/uois with `checkpoints/` (DSN 3D TOD, RRN OID) |
 | `segment_grasp/captures`, `results`, `grasp_runs` | segment_grasp output | created at runtime |
-| `ucn_captures/`, `uois*`, `ucn_*` | UCN / UOIS experiments | created at runtime |
+| `ucn_captures/`, `uois_captures/`, `ucn_*`, `uois_out.png` | UCN / UOIS results | created at runtime |
 
 `ros2_ws/src/*/outputs/` (saved `scene.npz` captures of grasp_mobileSam) are local only as well.
 `scripts/legacy/` shows how the Python dependencies in `data/` were installed.
@@ -89,6 +91,47 @@ Upstream code in `deps/`:
 - Do not change the code in `deps/`. A needed change goes into your own package, or is noted
   in `NOTICE.md` with what was changed and why.
 - colcon builds every package under `ros2_ws/src`, `deps/` included.
+
+## Daily workflow
+
+Work in this folder (`~/Projects/fer_perception` on the Orin). Edit code on the host; the
+container sees `ros2_ws`, `data`, `env` and `log` through mounts.
+
+```bash
+./docker/run_container.sh                 # terminal 1: the container (leave open)
+docker exec -it fer_perception bash       # more terminals in the same container
+cd ~/ros2_ws && colcon build --symlink-install --merge-install   # after adding files / changing setup.py, package.xml, msgs
+./scripts/test_model.sh                   # host: pick a model and run it live on the D405
+```
+
+With `--symlink-install`, edits to existing Python files take effect on the next run without a rebuild.
+Rebuild the image (`./docker/build_image.sh`) only when a Dockerfile or a `package.xml` dependency changes.
+
+Push when a change works, not only at the end of the day:
+
+```bash
+git status                                # check that no weights / captures show up
+git add -A && git commit -m "what changed and why"
+git push
+```
+
+Bigger or risky changes go on a branch: `git switch -c feature-name`, commit, `git push -u origin feature-name`,
+then merge on GitHub (or `git switch main && git merge feature-name && git push`).
+
+## Testing the models
+
+`./scripts/test_model.sh` (or `./scripts/test_model.sh <1-4>`) runs one model live on the D405 inside the
+running container. Left-click the window to capture and run the model, q / Esc to stop.
+
+| # | Model | Command it runs | Results |
+|---|---|---|---|
+| 1 | MobileSAM segmentation (+ grasps on the capture) | `ros2 launch grasp_mobilesam segment.launch.py` | `ros2_ws/src/grasp_mobileSam/outputs/` |
+| 2 | UCN segmentation | `ros2 launch ucn_segmentation ucn_live.launch.py` | `data/ucn_captures/` |
+| 3 | UOIS segmentation | `ros2 launch uois_segmentation uois_live.launch.py` | `data/uois_captures/` |
+| 4 | Contact-GraspNet pipeline (MobileSAM + grasps) | `ros2 launch segment_grasp segment_grasp.launch.py input_mode:=realsense gui:=true` | `data/segment_grasp/` |
+
+UCN downloads the ImageNet ResNet-34 weights (`resnet34-333f7ec4.pth`) on its first start in each new
+container, so it needs internet then.
 
 ## Host setup
 

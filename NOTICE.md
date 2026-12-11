@@ -20,6 +20,7 @@ README, "Local data and weights"). Some of them are licensed for non-commercial 
 | cgn-pytorch 0.4.3 (Contact-GraspNet in PyTorch, by sebbyjp) | MIT (package metadata) | https://pypi.org/project/cgn-pytorch/ | `segment_grasp/core/cgn2_core.py`, `grasp_mobileSam/cgn2_*.py` |
 | contact_graspnet_pytorch (elchun) | see upstream | https://github.com/elchun/contact_graspnet_pytorch | `grasp_mobileSam/cgn_infer.py` |
 | UnseenObjectClustering (NVlabs) | NVIDIA Source Code License, non-commercial research use | https://github.com/NVlabs/UnseenObjectClustering | `ucn_segmentation`, `experimental/model1` |
+| UOIS-Net-3D (Christopher Xie et al.) and its checkpoints | MIT | https://github.com/chrisdxie/uois | `uois_segmentation` (node adapted from a local run_live.py) |
 
 ## External components
 
