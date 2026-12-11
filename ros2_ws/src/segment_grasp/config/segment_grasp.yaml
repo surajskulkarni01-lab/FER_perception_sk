@@ -1,0 +1,57 @@
+# segment_grasp configuration (both nodes). Paths starting with ~ are expanded.
+/segment_grasp/detection_node:
+  ros__parameters:
+    input_mode: "realsense"           # realsense (existing pyrealsense2 wrapper) | topics (realsense2_camera node) | npz (saved scene.npz, test)
+    rgb_topic: "/camera/camera/color/image_raw"
+    depth_topic: "/camera/camera/aligned_depth_to_color/image_raw"     # 16UC1 (mm) or 32FC1 (m), aligned to colour
+    camera_info_topic: "/camera/camera/color/camera_info"
+    camera_frame: "camera_color_optical_frame"   # used in realsense/npz mode (topics mode: camera_info frame_id)
+    # Hand-eye calibration not done yet: results are given in the CAMERA frame.
+    # After calibration: set base_frame to the robot base and start the launch file with static_tf:=true + the result.
+    base_frame: "camera_color_optical_frame"
+    # base_frame: "fer_link0"         # robot base frame (after hand-eye calibration)
+    depth_min_m: 0.10
+    depth_max_m: 0.60
+    sync_slop_s: 0.05
+    capture_timeout_s: 5.0
+    tf_timeout_s: 1.0
+    tf_latest_fallback: true          # if TF at image time is missing, use the latest transform
+    min_confidence: 0.0
+    min_object_points: 20             # objects with fewer valid depth points are skipped
+    scene_cloud_stride: 4             # pixel stride of the optional scene cloud
+    npz_path: ""                      # npz mode: empty = newest save_dir/capture_*/scene.npz
+    npz_use_segmap: true              # npz mode: objects from the saved segmap (no MobileSAM)
+    core_dir: ""                      # "" = this package's core/ (MobileSAM + cgn2 modules, models/mobile_sam.pt)
+    extra_python_paths: ["~/data/pylibs"]
+    class_name: "object"              # MobileSAM is class-agnostic
+    publish_debug: true               # ~/debug_image, ~/objects_cloud, ~/markers
+    save_dir: "~/data/segment_grasp/captures"         # scene.npz per detection (+ T_base_cam); "" = off
+    live_image_width: 640             # ~/live_image preview for the live window (0 = off)
+    live_image_hz: 15.0
+
+/segment_grasp/grasp_node:
+  ros__parameters:
+    base_frame: "camera_color_optical_frame"   # used only if SceneData.header.frame_id is empty
+    # base_frame: "fer_link0"         # after hand-eye calibration
+    grasp_threshold: 0.3
+    forward_passes: 5
+    local_regions: true               # full scene + one zoomed crop per object 
+    fill_table: true
+    depth_min_m: 0.10
+    depth_max_m: 0.60
+    max_grasps_per_object: 20         # 0 = all
+    default_width_m: 0.08             # cgn-pytorch width head is ~0 (unusable): open the Franka hand fully
+    min_valid_width_m: 0.005
+    tf_timeout_s: 2.0
+    tf_cache_s: 120.0
+    tf_latest_fallback: true
+    device: ""                        # "" = cuda:0 if available
+    core_dir: ""
+    extra_python_paths: ["~/data/pylibs"]
+    work_dir: "~/data/segment_grasp/grasp_runs"       # grasps_cgn2.npz/png of the last 20 runs
+    publish_debug: true               # ~/grasps (PoseArray)
+
+/segment_grasp/live_gui:
+  ros__parameters:
+    live_topic: "/segment_grasp/detection_node/live_image"
+    grasps_shown_per_object: 3        # drawn in the RESULT window and printed in the terminal

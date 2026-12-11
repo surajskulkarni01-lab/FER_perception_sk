@@ -1,0 +1,71 @@
+# ---- colcon / ROS build output ----
+install/
+log/
+build/
+
+# ---- host dotfiles (container home) ----
+.cache/
+.config/
+.gazebo/
+.ignition/
+.ros/
+.rviz2/
+.sdformat/
+.sudo_as_admin_successful
+.profile
+.bash*
+.Xauthority
+.claude_container
+
+# core dumps (only at repo root / numbered "core.1234" files;
+# a bare "core*" would also hide ros2_ws/src/segment_grasp/segment_grasp/core/)
+/core
+core.[0-9]*
+
+# ---- generated docs / IDE ----
+*.dox
+*.wikidoc
+.project
+.cproject
+CMakeLists.txt.user
+qtcreator-*
+*.user
+.vscode/
+.idea/
+.devcontainer/
+*~
+.#*
+*.swp
+
+# ---- python ----
+__pycache__/
+*.pyc
+srv/_*.py
+
+# ---- colcon markers: ignored by default, ros2_ws/src ones are kept ----
+COLCON_IGNORE
+AMENT_IGNORE
+!ros2_ws/src/**/COLCON_IGNORE
+
+# ---- local-only data, weights, outputs (see README "Local data and weights") ----
+data/
+ros_ws/
+temp/
+**/outputs/
+*.pt
+*.pth
+*.npz
+*.onnx
+*.engine
+*.ckpt
+*.pcd
+*.log
+# model symlinks created by scripts/setup_local_assets.sh
+ros2_ws/src/grasp_mobileSam/models/mobile_sam.pt
+ros2_ws/src/experimental/mobile_sam/models/
+
+# ---- editing leftovers ----
+*.bak*
+*.fast
+*.orig
+current_code.txt
