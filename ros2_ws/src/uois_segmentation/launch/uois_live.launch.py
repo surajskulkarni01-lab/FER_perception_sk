@@ -18,13 +18,15 @@ def generate_launch_description():
         package='uois_segmentation', executable='uois_node', name='uois_node', output='screen',
         parameters=[{
             'uois_root': LaunchConfiguration('uois_root'),
+            'checkpoint_dir': LaunchConfiguration('checkpoint_dir'),
             'output_dir': LaunchConfiguration('output_dir'),
         }])
     return LaunchDescription([
         DeclareLaunchArgument('camera', default_value='true',
                               description='start the RealSense D405 driver'),
-        DeclareLaunchArgument('uois_root', default_value=os.path.expanduser('~/data/uois')),
-        DeclareLaunchArgument('output_dir', default_value=os.path.expanduser('~/data/uois_captures')),
+        DeclareLaunchArgument('uois_root', default_value=os.path.expanduser('~/ros2_ws/src/deps/uois')),
+        DeclareLaunchArgument('checkpoint_dir', default_value=os.path.expanduser('~/data/uois/checkpoints')),
+        DeclareLaunchArgument('output_dir', default_value=os.path.expanduser('~/data/uois/captures')),
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(rs_launch),
             launch_arguments={'camera_name': 'd405', 'align_depth.enable': 'true'}.items(),

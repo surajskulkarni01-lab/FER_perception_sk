@@ -5,7 +5,7 @@ import types
 
 import numpy as np
 
-DEPS = os.environ.get("CGN2_DEPS", os.path.expanduser("~/data/cgn2/_deps"))
+DEPS = os.environ.get("CGN2_DEPS", os.path.expanduser("~/data/segment_grasp/models/cgn2_deps"))
 if os.path.isdir(DEPS) and DEPS not in sys.path:
     sys.path.insert(0, DEPS)
 

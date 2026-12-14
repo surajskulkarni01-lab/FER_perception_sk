@@ -63,7 +63,7 @@ temp/
 *.log
 # model symlinks created by scripts/setup_local_assets.sh
 ros2_ws/src/grasp_mobileSam/models/mobile_sam.pt
-ros2_ws/src/experimental/mobile_sam/models/
+ros2_ws/src/grasp_mobileSam/outputs
 
 # ---- editing leftovers ----
 *.bak*

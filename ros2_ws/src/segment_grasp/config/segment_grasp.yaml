@@ -42,6 +42,10 @@
     max_grasps_per_object: 20         # 0 = all
     default_width_m: 0.08             # cgn-pytorch width head is ~0 (unusable): open the Franka hand fully
     min_valid_width_m: 0.005
+    min_grip_width_m: 0.005           # grasp rejected if less object than this between the fingers
+    min_grip_points: 20               # ... or fewer object points (of max 4000 per object) between the fingers
+    rank_centre_weight: 0.5           # order: lower grasps far from the object centre (0 = off)
+    rank_tilt_weight: 0.3             # order: lower tilted grasps, prefer top-down (0 = off)
     tf_timeout_s: 2.0
     tf_cache_s: 120.0
     tf_latest_fallback: true

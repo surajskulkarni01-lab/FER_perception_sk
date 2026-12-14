@@ -5,8 +5,8 @@ Subscribes to the D405 color, depth and camera info. Left-click the "live feed" 
 segment the current frame; q / Esc quits. Each result is saved to output_dir/<timestamp>/
 (rgb, depth, labels, overlay, masks/object_NN.png).
 
-The UOIS code and checkpoints are not in this repository: uois_root (default ~/data/uois) is a
-checkout of https://github.com/chrisdxie/uois with checkpoints/ (see README, "Local data and weights").
+UOIS code: uois_root (default ~/ros2_ws/src/deps/uois, upstream https://github.com/chrisdxie/uois).
+UOIS weights: checkpoint_dir (default ~/data/uois/checkpoints; see README, "Local data and weights").
 """
 import datetime
 import os
@@ -32,8 +32,9 @@ UOIS_CFG = dict(padding_percentage=0.25, use_open_close_morphology=True,
 class UoisNode(Node):
     def __init__(self):
         super().__init__('uois_node')
-        self.root = os.path.expanduser(self.declare_parameter('uois_root', '~/data/uois').value)
-        self.out = os.path.expanduser(self.declare_parameter('output_dir', '~/data/uois_captures').value)
+        self.root = os.path.expanduser(self.declare_parameter('uois_root', '~/ros2_ws/src/deps/uois').value)
+        self.ckpt_dir = os.path.expanduser(self.declare_parameter('checkpoint_dir', '~/data/uois/checkpoints').value)
+        self.out = os.path.expanduser(self.declare_parameter('output_dir', '~/data/uois/captures').value)
         self.rgb = self.depth = self.info = None
         q = qos_profile_sensor_data
         self.create_subscription(Image, '/camera/d405/color/image_raw', lambda m: setattr(self, 'rgb', m), q)
@@ -47,7 +48,7 @@ class UoisNode(Node):
         import src.data_augmentation as da
         import src.segmentation as segmentation
         self.da = da
-        ck = os.path.join(self.root, 'checkpoints') + '/'
+        ck = self.ckpt_dir.rstrip('/') + '/'
         self.get_logger().info('Loading UOIS...')
         self.net = segmentation.UOISNet3D(UOIS_CFG, ck + 'DepthSeedingNetwork_3D_TOD_checkpoint.pth', DSN_CFG,
                                           ck + 'RRN_OID_checkpoint.pth', RRN_CFG)

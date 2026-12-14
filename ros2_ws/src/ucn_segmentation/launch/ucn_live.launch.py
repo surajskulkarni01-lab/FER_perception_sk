@@ -19,6 +19,7 @@ def generate_launch_description():
         package='ucn_segmentation', executable='ucn_node', name='ucn_node', output='screen',
         parameters=[{
             'ucn_root': LaunchConfiguration('ucn_root'),
+            'checkpoint_dir': LaunchConfiguration('checkpoint_dir'),
             'output_dir': LaunchConfiguration('output_dir'),
             'show_window': ParameterValue(LaunchConfiguration('show_window'), value_type=bool),
         }])
@@ -27,8 +28,9 @@ def generate_launch_description():
                               description='start the RealSense D405 driver'),
         DeclareLaunchArgument('show_window', default_value='true',
                               description='open the live window (click = segment)'),
-        DeclareLaunchArgument('ucn_root', default_value=os.path.expanduser('~/data/UnseenObjectClustering')),
-        DeclareLaunchArgument('output_dir', default_value=os.path.expanduser('~/data/ucn_captures')),
+        DeclareLaunchArgument('ucn_root', default_value=os.path.expanduser('~/ros2_ws/src/deps/UnseenObjectClustering')),
+        DeclareLaunchArgument('checkpoint_dir', default_value=os.path.expanduser('~/data/ucn/checkpoints')),
+        DeclareLaunchArgument('output_dir', default_value=os.path.expanduser('~/data/ucn/captures')),
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(rs_launch),
             launch_arguments={'camera_name': 'd405', 'align_depth.enable': 'true'}.items(),

@@ -22,6 +22,7 @@ DEPTH_TABLE_TOL = 0.015           # mask this far below the table plane (m) -> r
 DEPTH_FLAT_STD_TOL = 0.005        # (currently unused)
 DEPTH_TABLE_MIN_PIXELS = 200
 DEPTH_PLANE_MAX_SAMPLES = 4000
+OFF_TABLE_INSIDE_FRAC = 0.5       # no-depth mask with less than this inside the table outline -> rejected
 
 # ---- MobileSAM ----
 MODEL_PATH = str(ROOT / "models" / "mobile_sam.pt")

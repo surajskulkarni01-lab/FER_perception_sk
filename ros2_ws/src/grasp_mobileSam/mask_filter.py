@@ -49,15 +49,24 @@ def _depth_reject(depth, masks, reasons, bg_idx, on_border):
     coef = _table_plane(depth, masks[bg_idx])
     if coef is None:
         return
+    # Table outline (convex hull of the largest mask): things mostly outside it are not on the table
+    hull = None
+    cs, _ = cv2.findContours(masks[bg_idx].astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    if cs:
+        hull = np.zeros(masks.shape[1:], np.uint8)
+        cv2.fillPoly(hull, [cv2.convexHull(max(cs, key=cv2.contourArea))], 1)
+        hull = hull > 0
     for k in np.where(reasons == "")[0]:
         ys, xs = np.nonzero(masks[k])
         if len(ys) == 0:
             continue
         z = depth[ys, xs]
-        ok = (z > C.RS_DEPTH_MIN_M) & (z < C.RS_DEPTH_MAX_M)
+        ok = z > C.RS_DEPTH_MIN_M                    # no max cap: far things (behind the table) count too
         if ok.mean() < C.DEPTH_MIN_VALID_FRAC:
             if on_border[k]:
                 reasons[k] = "no depth (edge)"
+            elif hull is not None and hull[ys, xs].mean() < C.OFF_TABLE_INSIDE_FRAC:
+                reasons[k] = "off table"
             continue
         plane = np.c_[xs[ok], ys[ok], np.ones(ok.sum())] @ coef
         h = float(np.median(plane - z[ok]))          # > 0 = above the table

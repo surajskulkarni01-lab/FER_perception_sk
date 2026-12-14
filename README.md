@@ -41,8 +41,9 @@ ros2_ws/src/       your ROS packages, one folder per package
   grasp_mobileSam/            standalone MobileSAM segmentation + grasp scripts (package grasp_mobilesam)
   ucn_segmentation/           click-to-segment Unseen Object Clustering (UCN) node
   uois_segmentation/          click-to-segment UOIS-Net-3D node
-  experimental/               earlier prototypes (mobile_sam, model1 UCN tuning scripts); not built (COLCON_IGNORE)
 ros2_ws/src/deps/  upstream code needed from source
+  UnseenObjectClustering/     UCN code (lib, experiments, tools), used by ucn_segmentation (ucn_root)
+  uois/                       UOIS-Net-3D code (src), used by uois_segmentation (uois_root)
 data/              weights, datasets, recordings, runtime Python deps; not in git
 log/               ROS logs of the container; not in git
 ```
@@ -60,16 +61,20 @@ which checks the weights and puts them where the packages expect them.
 
 | Path in `data/` | Used by | Source |
 |---|---|---|
-| `models/mobile_sam.pt` (sha256 `6dbb9052…`) | segment_grasp, grasp_mobileSam | MobileSAM `mobile_sam.pt`, https://github.com/ChaoningZhang/MobileSAM |
-| `models/contact_graspnet_nvidia_54054.npz` (sha256 `301ad20e…`) | grasp_mobileSam `nvcgn*.py` | NVIDIA Contact-GraspNet pretrained weights (NVlabs/contact_graspnet), converted to .npz; research use only |
-| `cgn2/_deps/` | segment_grasp `core/cgn2_core.py` (`CGN2_DEPS`) | `pip install --target` of cgn-pytorch 0.4.3 and its deps (torch_geometric, trimesh, scipy, …); includes its checkpoint |
+| `mobilesam/models/mobile_sam.pt` (sha256 `6dbb9052…`) | segment_grasp, grasp_mobileSam | MobileSAM `mobile_sam.pt`, https://github.com/ChaoningZhang/MobileSAM |
+| `mobilesam/models/contact_graspnet_nvidia_54054.npz` (sha256 `301ad20e…`) | grasp_mobileSam `nvcgn*.py` | NVIDIA Contact-GraspNet pretrained weights (NVlabs/contact_graspnet), converted to .npz; research use only |
+| `segment_grasp/models/cgn2_deps/` | segment_grasp `core/cgn2_core.py` (`CGN2_DEPS`) | `pip install --target` of cgn-pytorch 0.4.3 and its deps (torch_geometric, trimesh, scipy, …); includes its checkpoint |
 | `pylibs/` | segment_grasp (`extra_python_paths`, launch `pylibs`) | extra Python packages installed with `pip install --target` |
-| `UnseenObjectClustering/` | ucn_segmentation (`ucn_root`) | https://github.com/NVlabs/UnseenObjectClustering with its checkpoints; research use only |
-| `uois/` | uois_segmentation (`uois_root`) | https://github.com/chrisdxie/uois with `checkpoints/` (DSN 3D TOD, RRN OID) |
+| `ucn/checkpoints/` (+ `ucn/checkpoints.zip`, the download) | ucn_segmentation (`checkpoint_dir`) | UnseenObjectClustering checkpoints (NVlabs); research use only. Code: `ros2_ws/src/deps/UnseenObjectClustering` |
+| `uois/checkpoints/` | uois_segmentation (`checkpoint_dir`) | UOIS-Net-3D checkpoints (DSN 3D TOD, RRN OID). Code: `ros2_ws/src/deps/uois` |
+| `ucn/UnseenObjectClustering/`, `uois/uois_net/` | nothing at runtime | rest of the upstream checkouts (`.git`, demo images, notebooks; UCN `_edit_backups/` = originals of the edited files) |
 | `segment_grasp/captures`, `results`, `grasp_runs` | segment_grasp output | created at runtime |
-| `ucn_captures/`, `uois_captures/`, `ucn_*`, `uois_out.png` | UCN / UOIS results | created at runtime |
+| `mobilesam/outputs/` | grasp_mobileSam captures (`ros2_ws/src/grasp_mobileSam/outputs` is a link to it) | created at runtime |
+| `ucn/captures`, `ucn/tune`, `ucn/out`, `ucn/live` | UCN results | created at runtime |
+| `uois/captures`, `uois/uois_out.png` | UOIS results | created at runtime |
 
-`ros2_ws/src/*/outputs/` (saved `scene.npz` captures of grasp_mobileSam) are local only as well.
+Layout: one folder per model (`mobilesam/`, `ucn/`, `uois/`, `segment_grasp/`), each holding its weights and its
+outputs; `pylibs/` is shared. The code that runs is in `ros2_ws/src` (upstream code in `ros2_ws/src/deps`).
 `scripts/legacy/` shows how the Python dependencies in `data/` were installed.
 
 ## Where things go
@@ -125,9 +130,9 @@ running container. Left-click the window to capture and run the model, q / Esc t
 
 | # | Model | Command it runs | Results |
 |---|---|---|---|
-| 1 | MobileSAM segmentation (+ grasps on the capture) | `ros2 launch grasp_mobilesam segment.launch.py` | `ros2_ws/src/grasp_mobileSam/outputs/` |
-| 2 | UCN segmentation | `ros2 launch ucn_segmentation ucn_live.launch.py` | `data/ucn_captures/` |
-| 3 | UOIS segmentation | `ros2 launch uois_segmentation uois_live.launch.py` | `data/uois_captures/` |
+| 1 | MobileSAM segmentation (+ grasps on the capture) | `ros2 launch grasp_mobilesam segment.launch.py` | `data/mobilesam/outputs/` |
+| 2 | UCN segmentation | `ros2 launch ucn_segmentation ucn_live.launch.py` | `data/ucn/captures/` |
+| 3 | UOIS segmentation | `ros2 launch uois_segmentation uois_live.launch.py` | `data/uois/captures/` |
 | 4 | Contact-GraspNet pipeline (MobileSAM + grasps) | `ros2 launch segment_grasp segment_grasp.launch.py input_mode:=realsense gui:=true` | `data/segment_grasp/` |
 
 UCN downloads the ImageNet ResNet-34 weights (`resnet34-333f7ec4.pth`) on its first start in each new

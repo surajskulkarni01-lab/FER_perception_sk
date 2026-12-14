@@ -2,7 +2,8 @@
 
 Input SceneData (from detection_node) -> depth + intrinsics + per-object masks -> the existing pretrained
 Contact-GraspNet (cgn-pytorch) -> 6-DoF grasp poses, transformed from the camera optical frame into
-SceneData.header.frame_id (base_frame) with tf2, normalised quaternions, sorted by score (best first)."""
+SceneData.header.frame_id (base_frame) with tf2, normalised quaternions, best first. Order = network score lowered for
+grasps far from the object centre and for tilted approaches (GraspPose.score stays the network score)."""
 import threading
 import time
 
@@ -41,6 +42,10 @@ class GraspNode(Node):
         self.low_h = p("low_object_height_m", 0.04).value          # objects lower than this ...
         self.low_tilt = p("low_object_max_tilt_deg", 30.0).value   # ... only get grasps within this tilt
         self.tip_clear = p("fingertip_clearance_m", 0.003).value   # each fingertip at least this high above the table
+        self.min_grip_w = p("min_grip_width_m", 0.005).value       # less object than this between the fingers -> rejected
+        self.min_grip_pts = p("min_grip_points", 20).value         # fewer object points between the fingers -> rejected
+        self.rank_centre = p("rank_centre_weight", 0.5).value      # order: penalty for grasping far from the object centre
+        self.rank_tilt = p("rank_tilt_weight", 0.3).value          # order: penalty for a tilted (not top-down) approach
         self.passes = p("forward_passes", 5).value
         self.local_regions = p("local_regions", True).value
         self.fill_table = p("fill_table", True).value
@@ -79,16 +84,42 @@ class GraspNode(Node):
             return GoalResponse.REJECT
         return GoalResponse.ACCEPT
 
-    def _raw_width(self, T, pts):
-        """Object width the hand must open to at grasp T (no margin): 2 * max |x| of the object points between the
-        fingers (gripper frame: x = closing, z = approach; finger zone 0.058-0.12 m along z, |y| < 1.2 cm). None if unknown."""
+    def _grip(self, T, pts):
+        """(number of object points between the fingers, object width there) at grasp T. Gripper frame: x = closing,
+        z = approach; finger zone 0.058-0.12 m along z, |y| < 1.2 cm. Width = 2 * max |x| (no margin), None if < 5 points."""
         if pts is None or not len(pts):
-            return None
+            return 0, None
         G = (pts - T[:3, 3]) @ T[:3, :3]
         zone = (G[:, 2] > 0.0584) & (G[:, 2] < 0.12) & (np.abs(G[:, 0]) < 0.06) & (np.abs(G[:, 1]) < 0.012)
-        if zone.sum() < 5:
+        n = int(zone.sum())
+        return n, (float(2 * np.abs(G[zone, 0]).max()) if n >= 5 else None)
+
+    def _raw_width(self, T, pts):
+        """Object width the hand must open to at grasp T (no margin). None if unknown."""
+        return self._grip(T, pts)[1]
+
+    def _footprint(self, pts, plane):
+        """Object centre and radius on the table plane (for ordering). None if unknown."""
+        if plane is None or pts is None or len(pts) < 10:
             return None
-        return float(2 * np.abs(G[zone, 0]).max())
+        up, p0 = plane
+        flat = pts - np.outer((pts - p0) @ up, up)
+        c = flat.mean(0)
+        return c, max(float(np.percentile(np.linalg.norm(flat - c, axis=1), 90)), 0.01)
+
+    def _rank(self, T, s, fp, plane):
+        """Order key, higher = better: network score x centre factor x tilt factor."""
+        r = float(s)
+        if fp is None or plane is None:
+            return r
+        up, p0 = plane
+        c, rad = fp
+        a = T[:3, 2]
+        mid = T[:3, 3] + 0.1034 * a                                     # between the fingertips
+        mid = mid - ((mid - p0) @ up) * up
+        d = min(float(np.linalg.norm(mid - c)) / rad, 1.0)
+        tilt = min(float(np.degrees(np.arccos(np.clip(-a @ up, -1, 1)))), 90.0)
+        return r * (1 - self.rank_centre * d) * (1 - self.rank_tilt * tilt / 90.0)
 
     def _width(self, T, pts):
         """Gripper opening = measured object width + margin, at most the fully open hand."""
@@ -143,7 +174,11 @@ class GraspNode(Node):
         not below the table, contact point on the object (within contact_tol of its points)."""
         a, base, xax = T[:3, 2], T[:3, 3], T[:3, 0]
         has_pts = pts is not None and len(pts) > 0
-        raw = self._raw_width(T, pts) if has_pts else None
+        raw = None
+        if has_pts:
+            n_in, raw = self._grip(T, pts)
+            if raw is None or n_in < self.min_grip_pts or raw < self.min_grip_w:
+                return False                                           # (almost) nothing of the object between the fingers
         if raw is not None and raw > self.hand_max - self.min_play:
             return False                                               # object wider than the open hand here
         if plane is not None:
@@ -244,7 +279,7 @@ class GraspNode(Node):
 
                 # ---- to base_frame, filter, sort
                 names = {o.object_id: o.class_name for o in objs}
-                grasps, counts, low, rejected = [], {}, [], {}
+                grasps, ranks, counts, low, rejected = [], [], {}, [], {}
                 tight = {}
                 for oid, g in out.items():
                     n = 0
@@ -256,7 +291,10 @@ class GraspNode(Node):
                     if not np.any(ok & (sc >= self.thres)) and np.any(ok):
                         thr = self.fallback
                         low.append(int(oid))
-                    for T, s, w, good in zip(g["poses"], g["scores"], g["widths"], ok):
+                    fp = self._footprint(obj_pts.get(int(oid)), plane)
+                    rk = np.array([self._rank(T, s, fp, plane) for T, s in zip(g["poses"], sc)])
+                    for i in np.argsort(-rk, kind="stable"):                 # best order first
+                        T, s, good = g["poses"][i], sc[i], ok[i]
                         if not good:
                             continue
                         if self.max_per_obj > 0 and n >= self.max_per_obj:
@@ -272,6 +310,7 @@ class GraspNode(Node):
                         ps.header.frame_id = base
                         grasps.append(GraspPose(object_id=int(oid), class_name=names.get(int(oid), ""), pose=ps,
                                                 score=float(s), width=w))
+                        ranks.append(float(rk[i]))
                         n += 1
                     counts[int(oid)] = n
                 heur = []
@@ -287,15 +326,16 @@ class GraspNode(Node):
                         ps.header.frame_id = base
                         grasps.append(GraspPose(object_id=int(o.object_id), class_name=names.get(int(o.object_id), ""),
                                                 pose=ps, score=float(self.topdown_score), width=wt))
+                        ranks.append(float(self.topdown_score))
                         counts[int(o.object_id)] = counts.get(int(o.object_id), 0) + 1
                         heur.append(int(o.object_id))
-                grasps.sort(key=lambda g: -g.score)
+                grasps = [grasps[i] for i in np.argsort(-np.asarray(ranks), kind="stable")]
                 res.grasps = grasps
                 res.success = len(grasps) > 0
                 res.message = (f"{len(grasps)} grasp(s) in {base}, per object {counts}, "
                                f"{time.time() - t0:.1f}s, debug files in {run_dir}"
                                + (f"; LOW confidence (< {self.thres}) for objects {low}" if low else "")
-                               + f"; rejected (tilt > {self.max_tilt:.0f} deg, below table or off the object): {rejected}"
+                               + f"; rejected (tilt > {self.max_tilt:.0f} deg, below table, off the object or < {self.min_grip_w * 1000:.0f} mm of object between the fingers): {rejected}"
                                + (f"; TOP-DOWN fallback grasp (score {self.topdown_score}) added for objects {heur}" if heur else "")
                                + (f"; TIGHT fit (< {self.tight_play * 1000:.0f} mm play, grasps per object): {tight}" if tight else ""))
                 if not res.success:

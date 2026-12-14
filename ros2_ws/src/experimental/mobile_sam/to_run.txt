@@ -1,2 +1,0 @@
-source /opt/ros/jazzy/setup.bash
-ros2 launch mobile_sam segment.launch.py

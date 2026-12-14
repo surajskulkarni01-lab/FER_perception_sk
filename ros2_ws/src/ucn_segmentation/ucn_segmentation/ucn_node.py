@@ -21,7 +21,7 @@ from sensor_msgs.msg import CameraInfo, Image
 from std_srvs.srv import Trigger
 
 CFG = 'experiments/cfgs/seg_resnet34_8s_embedding_cosine_rgbd_add_tabletop.yml'
-CKPT = 'data/checkpoints/seg_resnet34_8s_embedding_cosine_rgbd_add'
+CKPT = 'seg_resnet34_8s_embedding_cosine_rgbd_add'  # file prefix inside checkpoint_dir
 
 
 def to_np(m):
@@ -51,8 +51,9 @@ def to_msg(a, enc, header):
 class UcnNode(Node):
     def __init__(self):
         super().__init__('ucn_node')
-        self.declare_parameter('ucn_root', '~/data/UnseenObjectClustering')
-        self.declare_parameter('output_dir', '~/data/ucn_captures')
+        self.declare_parameter('ucn_root', '~/ros2_ws/src/deps/UnseenObjectClustering')  # UCN code
+        self.declare_parameter('checkpoint_dir', '~/data/ucn/checkpoints')  # UCN weights
+        self.declare_parameter('output_dir', '~/data/ucn/captures')
         self.declare_parameter('color_topic', '/camera/d405/color/image_raw')
         self.declare_parameter('depth_topic', '/camera/d405/aligned_depth_to_color/image_raw')
         self.declare_parameter('camera_info_topic', '/camera/d405/color/camera_info')
@@ -66,6 +67,7 @@ class UcnNode(Node):
         self.latest = None
         self.K = None
         self.click = False
+        self.ckpt_dir = os.path.expanduser(self.get_parameter('checkpoint_dir').value)
         self._load_model(root)
 
         qos = qos_profile_sensor_data
@@ -115,8 +117,9 @@ class UcnNode(Node):
             n.eval()
             return n
 
-        self.net = load(CKPT + '_sampling_epoch_16.checkpoint.pth')
-        self.net_crop = load(CKPT + '_crop_sampling_epoch_16.checkpoint.pth')
+        ck = os.path.join(self.ckpt_dir, CKPT)
+        self.net = load(ck + '_sampling_epoch_16.checkpoint.pth')
+        self.net_crop = load(ck + '_crop_sampling_epoch_16.checkpoint.pth')
         self.pixel_mean = torch.tensor(cfg.PIXEL_MEANS / 255.0).float()
 
     def _on_info(self, m):
