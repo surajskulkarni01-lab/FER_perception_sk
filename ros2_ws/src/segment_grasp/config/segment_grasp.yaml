@@ -58,4 +58,4 @@
 /segment_grasp/live_gui:
   ros__parameters:
     live_topic: "/segment_grasp/detection_node/live_image"
-    grasps_shown_per_object: 3        # drawn in the RESULT window and printed in the terminal
+    grasps_shown_per_object: 2        # drawn in the RESULT window and printed in the terminal

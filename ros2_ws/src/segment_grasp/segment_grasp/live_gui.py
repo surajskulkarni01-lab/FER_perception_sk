@@ -181,15 +181,15 @@ class LiveGui(Node):
 
     def _print_grasps(self, r):
         print(f"GenerateGrasps: success={r.success}  {r.message}", flush=True)
-        shown = {}
+        by_obj = {}                                   # grouped per object, objects in order of their best grasp
         for g in r.grasps:
-            if shown.get(g.object_id, 0) >= self.top:
-                continue
-            shown[g.object_id] = shown.get(g.object_id, 0) + 1
-            p, q = g.pose.pose.position, g.pose.pose.orientation
-            print(f"  object {g.object_id} #{shown[g.object_id]}: score {g.score:.2f}  width {g.width:.3f} m  "
-                  f"xyz=({p.x:+.3f},{p.y:+.3f},{p.z:+.3f}) m  quat(xyzw)=({q.x:+.3f},{q.y:+.3f},{q.z:+.3f},{q.w:+.3f})"
-                  f"  [{g.pose.header.frame_id}]", flush=True)
+            by_obj.setdefault(g.object_id, []).append(g)
+        for oid, lst in by_obj.items():
+            for n, g in enumerate(lst[:self.top], 1):
+                p, q = g.pose.pose.position, g.pose.pose.orientation
+                print(f"  object {oid} #{n}: score {g.score:.2f}  width {g.width:.3f} m  "
+                      f"xyz=({p.x:+.3f},{p.y:+.3f},{p.z:+.3f}) m  quat(xyzw)=({q.x:+.3f},{q.y:+.3f},{q.z:+.3f},{q.w:+.3f})"
+                      f"  [{g.pose.header.frame_id}]", flush=True)
         print("=" * 100 + "\nready for the next click", flush=True)
 
 
